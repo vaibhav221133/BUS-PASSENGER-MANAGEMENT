@@ -1,0 +1,268 @@
+import java.io.*;
+import java.util.*;
+
+class Passenger implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    private String passengerId;
+    private String name;
+    private String destination;
+    private String status;
+
+    public Passenger(String passengerId, String name, String destination) {
+        this.passengerId = passengerId;
+        this.name = name;
+        this.destination = destination;
+        this.status = "Waiting";
+    }
+
+    public String getPassengerId() {
+        return passengerId;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getDestination() {
+        return destination;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public String formatDetails() {
+        return passengerId + " | " + name + " | " + destination + " | Status: " + status;
+    }
+}
+
+class BusManager implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    private static final int CAPACITY = 40;
+
+    private LinkedList<Passenger> waitingQueue;
+    private ArrayList<Passenger> boardedPassengers;
+    private int nextTicketNumber = 101;
+
+    public BusManager() {
+        waitingQueue = new LinkedList<>();
+        boardedPassengers = new ArrayList<>();
+    }
+
+    private String toLowerManual(String text) {
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (ch >= 'A' && ch <= 'Z') {
+                result.append((char) (ch + ('a' - 'A')));
+            } else {
+                result.append(ch);
+            }
+        }
+        return result.toString();
+    }
+
+    // Custom substring check without using String.contains() or built-in search helpers
+    private boolean manualSubstringMatch(String text, String query) {
+        String lowerText = toLowerManual(text);
+        String lowerQuery = toLowerManual(query);
+
+        int textLen = lowerText.length();
+        int queryLen = lowerQuery.length();
+
+        if (queryLen == 0) {
+            return true;
+        }
+        if (queryLen > textLen) {
+            return false;
+        }
+
+        for (int i = 0; i <= textLen - queryLen; i++) {
+            int j = 0;
+            while (j < queryLen && lowerText.charAt(i + j) == lowerQuery.charAt(j)) {
+                j++;
+            }
+            if (j == queryLen) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void registerPassenger(String name, String destination) {
+        if (name == null || name.trim().isEmpty() ||
+            destination == null || destination.trim().isEmpty()) {
+            System.out.println("Invalid passenger details!");
+            return;
+        }
+
+        name = name.trim().replaceAll("\\s+", " ");
+        destination = destination.trim().replaceAll("\\s+", " ");
+
+        String id = "PS" + nextTicketNumber++;
+        Passenger passenger = new Passenger(id, name, destination);
+        waitingQueue.offer(passenger);
+
+        System.out.println("Passenger registered. ID: " + id + " | " + name + " | " + destination + " | Queue position: " + waitingQueue.size());
+    }
+
+    public void boardNextPassenger() {
+        if (boardedPassengers.size() >= CAPACITY) {
+            System.out.println("Bus is full. Boarding not possible.");
+            return;
+        }
+
+        if (waitingQueue.isEmpty()) {
+            System.out.println("No passengers waiting.");
+            return;
+        }
+
+        Passenger passenger = waitingQueue.poll();
+        passenger.setStatus("Boarded");
+        boardedPassengers.add(passenger);
+
+        System.out.println("Passenger " + passenger.getPassengerId() + " boarded.");
+        System.out.println("Seats left: " + (CAPACITY - boardedPassengers.size()));
+    }
+
+    public void displayWaitingQueue() {
+        System.out.println("Waiting Queue:");
+
+        if (waitingQueue.isEmpty()) {
+            System.out.println("No passengers waiting.");
+            return;
+        }
+
+        int position = 1;
+        for (Passenger passenger : waitingQueue) {
+            System.out.println("Queue position " + position + ": " + passenger.formatDetails());
+            position++;
+        }
+    }
+
+    public void searchByName(String searchName) {
+        if (searchName == null || searchName.trim().isEmpty()) {
+            System.out.println("Enter a valid passenger name.");
+            return;
+        }
+
+        String key = searchName.trim();
+        boolean found = false;
+
+        for (int i = 0; i < waitingQueue.size(); i++) {
+            Passenger passenger = waitingQueue.get(i);
+            if (manualSubstringMatch(passenger.getName(), key)) {
+                System.out.println("Found: " + passenger.formatDetails());
+                found = true;
+            }
+        }
+
+        for (int i = 0; i < boardedPassengers.size(); i++) {
+            Passenger passenger = boardedPassengers.get(i);
+            if (manualSubstringMatch(passenger.getName(), key)) {
+                System.out.println("Found: " + passenger.formatDetails());
+                found = true;
+            }
+        }
+
+        if (!found) {
+            System.out.println("Passenger not found.");
+        }
+    }
+}
+
+public class Main {
+
+    private static final String FILE_NAME = "passengers.txt";
+
+    public static void saveData(BusManager manager) {
+        try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(FILE_NAME))) {
+            out.writeObject(manager);
+        } catch (IOException e) {
+            System.out.println("Error saving data: " + e.getMessage());
+        }
+    }
+
+    public static BusManager loadData() {
+        File file = new File(FILE_NAME);
+        if (!file.exists()) {
+            return new BusManager();
+        }
+
+        try (ObjectInputStream in = new ObjectInputStream(new FileInputStream(FILE_NAME))) {
+            return (BusManager) in.readObject();
+        } catch (IOException | ClassNotFoundException e) {
+            return new BusManager();
+        }
+    }
+
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        BusManager manager = loadData();
+        int choice = 0;
+
+        do {
+            System.out.println("----- BUS PASSENGER MANAGEMENT -----");
+            System.out.println("1. Register Passenger");
+            System.out.println("2. Board Next Passenger");
+            System.out.println("3. Display Waiting Queue");
+            System.out.println("4. Search by Name");
+            System.out.println("5. Exit");
+            System.out.print("Enter your choice: ");
+
+            try {
+                choice = Integer.parseInt(sc.nextLine().trim());
+            } catch (NumberFormatException e) {
+                System.out.println("Please enter a valid number.");
+                continue;
+            }
+
+            switch (choice) {
+                case 1:
+                    System.out.print("Enter passenger name: ");
+                    String name = sc.nextLine();
+
+                    System.out.print("Enter destination: ");
+                    String destination = sc.nextLine();
+
+                    manager.registerPassenger(name, destination);
+                    saveData(manager);
+                    break;
+
+                case 2:
+                    manager.boardNextPassenger();
+                    saveData(manager);
+                    break;
+
+                case 3:
+                    manager.displayWaitingQueue();
+                    break;
+
+                case 4:
+                    System.out.print("Enter passenger name to search: ");
+                    String searchName = sc.nextLine();
+                    manager.searchByName(searchName);
+                    break;
+
+                case 5:
+                    saveData(manager);
+                    System.out.println("Exiting...");
+                    break;
+
+                default:
+                    System.out.println("Invalid choice! Please try again.");
+            }
+
+        } while (choice != 5);
+
+        sc.close();
+    }
+}
